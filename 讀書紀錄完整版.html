@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌟 星際榮譽任務中心</title>
+    <style>
+        :root {
+            --bg: #0f172a; --panel: #1e293b; --gold: #fdcb6e; --green: #00ff00;
+            --chi: #74b9ff; --mat: #ff7675; --soc: #55efc4;
+        }
+        body { font-family: 'Microsoft JhengHei', sans-serif; background: var(--bg); color: white; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* 左側地圖 */
+        .sidebar { width: 320px; background: rgba(0,0,0,0.5); border-right: 2px solid #334155; padding: 20px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+        .category-box { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+        .map-item { background: var(--panel); padding: 10px; border-radius: 8px; margin-bottom: 5px; display: flex; justify-content: space-between; font-size: 14px; border-left: 5px solid transparent; cursor: pointer;}
+        .map-item.done { opacity: 0.3; text-decoration: line-through; border-left-color: var(--green) !important; cursor: default; }
+
+        /* 右側主區 */
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        
+        /* 榮譽牆 */
+        .honor-wall {
+            display: flex; gap: 40px; background: rgba(255,255,255,0.1);
+            padding: 20px 40px; border-radius: 20px; border: 2px solid var(--gold);
+            margin-bottom: 30px; align-items: center; box-shadow: 0 0 20px rgba(253, 203, 110, 0.2);
+        }
+        .star-slots { display: flex; gap: 10px; margin-top: 5px; }
+        .slot { font-size: 35px; color: #334155; transition: 0.4s; }
+        .slot.active { color: var(--gold); text-shadow: 0 0 15px var(--gold); transform: scale(1.2); }
+        .gift-counter { text-align: center; border-left: 2px solid #334155; padding-left: 40px; }
+        .gift-count-num { font-size: 45px; font-weight: bold; color: #ff7675; display: block; }
+
+        /* 操作區 */
+        .big-add-zone { background: var(--panel); padding: 30px; border-radius: 25px; text-align: center; width: 100%; max-width: 550px; }
+        .subject-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .big-sub-btn { padding: 15px 5px; border-radius: 12px; border: 3px solid transparent; cursor: pointer; font-weight: bold; color: white; }
+        .big-sub-btn.active { border-color: white; transform: scale(1.05); }
+        input#newUnit { width: 100%; padding: 15px; font-size: 20px; border-radius: 10px; border: none; background: #000; color: white; text-align: center; margin-bottom: 20px; outline: none; }
+
+        /* 專注畫面 */
+        .focus-screen { display: none; text-align: center; }
+        .timer-big { font-size: 150px; font-family: monospace; color: var(--green); margin: 10px 0; font-weight: bold; }
+        .btn-huge { padding: 18px 60px; font-size: 26px; border-radius: 50px; border: none; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-go { background: var(--gold); color: #000; }
+
+        /* 禮包彈窗 */
+        #giftModal {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            padding: 50px; border-radius: 30px; text-align: center; z-index: 1000;
+            box-shadow: 0 0 100px rgba(253, 203, 110, 0.8);
+        }
+
+        /* 重設按鈕樣式 */
+        .reset-btn {
+            margin-top: auto; padding: 10px; font-size: 12px; 
+            background: rgba(255, 50, 50, 0.2); color: #ff7979; 
+            border: 1px solid #ff7979; border-radius: 5px; 
+            cursor: pointer; transition: 0.3s;
+        }
+        .reset-btn:hover { background: rgba(255, 50, 50, 0.5); color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2 style="color:var(--gold); text-align:center;">📍 學習地圖</h2>
+        <div class="category-box"><div style="color:var(--chi)">📘 國語</div><div id="list-chi"></div></div>
+        <div class="category-box"><div style="color:var(--mat)">📐 數學</div><div id="list-mat"></div></div>
+        <div class="category-box"><div style="color:var(--soc)">🌍 社會</div><div id="list-soc"></div></div>
+        
+        <button class="reset-btn" onclick="clearAllData()">⚠️ 重設所有進度</button>
+    </div>
+
+    <div class="main-content" id="mainBg">
+        <div class="honor-wall" id="honorWall">
+            <div>
+                <div style="font-weight:bold; color:var(--gold); font-size:14px;">當前集星進度</div>
+                <div class="star-slots" id="starSlots">
+                    <span class="slot">⭐</span><span class="slot">⭐</span><span class="slot">⭐</span><span class="slot">⭐</span><span class="slot">⭐</span>
+                </div>
+            </div>
+            <div class="gift-counter">
+                <div style="font-weight:bold; color:#ff7675; font-size:14px;">已獲得大禮包</div>
+                <span class="gift-count-num" id="giftTotal">0</span>
+            </div>
+        </div>
+
+        <div id="setupArea" class="big-add-zone">
+            <div class="subject-grid">
+                <div class="big-sub-btn active" id="btn-chi" style="background:var(--chi)" onclick="setSubject('chi', this)">📘 國語</div>
+                <div class="big-sub-btn" id="btn-mat" style="background:var(--mat)" onclick="setSubject('mat', this)">📐 數學</div>
+                <div class="big-sub-btn" id="btn-soc" style="background:var(--soc)" onclick="setSubject('soc', this)">🌍 社會</div>
+            </div>
+            <input type="text" id="newUnit" placeholder="輸入今天要挑戰的單元...">
+            <button class="btn-huge btn-go" onclick="addAndStart()">啟動 25min 專注艙</button>
+        </div>
+
+        <div id="focusArea" class="focus-screen">
+            <div id="taskName" style="font-size:24px; color:var(--gold); margin-bottom:10px;"></div>
+            <div id="timer" class="timer-big">25:00</div>
+            <button id="rewardBtn" class="btn-huge" style="display:none; background:var(--green);" onclick="collectReward()">✨ 任務達成！領取星星</button>
+            <br>
+            <button onclick="location.reload()" style="background:none; border:none; color:#555; cursor:pointer; margin-top:40px;">[ 中止並回到基地 ]</button>
+        </div>
+    </div>
+
+    <div id="giftModal">
+        <span style="font-size:80px;">🎁</span>
+        <h2 style="color:black; margin:10px 0;">超級大禮包！</h2>
+        <p style="color:black; font-weight:bold;">恭喜你集滿 5 顆星！</p>
+        <button onclick="closeGift()" style="padding:10px 30px; border-radius:20px; border:none; background:black; color:white; cursor:pointer; font-weight:bold;">收下好運</button>
+    </div>
+
+<script>
+    const TASK_TIME = 25 * 60; 
+
+    let timeLeft = TASK_TIME;
+    let timerId = null;
+    let currentSubKey = "chi";
+    let activeTaskIdx = null;
+
+    // 讀取數據
+    let mapData = JSON.parse(localStorage.getItem('study_map_vFinal')) || [];
+    let currentStars = parseInt(localStorage.getItem('current_stars')) || 0;
+    let totalGifts = parseInt(localStorage.getItem('total_gifts')) || 0;
+
+    window.onload = function() {
+        renderMap();
+        updateUI();
+    };
+
+    function clearAllData() {
+        if(confirm("❗ 警告：這將會永久刪除所有地圖進度、星星和大禮包計數。\n確定要重新開始嗎？")) {
+            localStorage.clear();
+            alert("進度已歸零！祝你有個全新的開始 🚀");
+            location.reload();
+        }
+    }
+
+    function setSubject(key, el) {
+        currentSubKey = key;
+        document.querySelectorAll('.big-sub-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    function addAndStart() {
+        const title = document.getElementById('newUnit').value.trim();
+        if(!title) return alert("請輸入任務內容！");
+        const newTask = { text: title, sub: currentSubKey, done: false };
+        mapData.push(newTask);
+        activeTaskIdx = mapData.length - 1;
+        saveToLocal();
+        startFocus(title);
+    }
+
+    function startFocus(taskTitle) {
+        document.getElementById('setupArea').style.display = 'none';
+        document.getElementById('honorWall').style.display = 'none';
+        document.getElementById('focusArea').style.display = 'block';
+        document.getElementById('mainBg').style.background = '#000';
+        document.getElementById('taskName').innerText = taskTitle;
+        timeLeft = TASK_TIME;
+        updateTimerUI();
+        timerId = setInterval(() => {
+            timeLeft--;
+            updateTimerUI();
+            if(timeLeft <= 0) {
+                clearInterval(timerId);
+                document.getElementById('timer').style.color = 'var(--gold)';
+                document.getElementById('rewardBtn').style.display = 'inline-block';
+            }
+        }, 1000);
+    }
+
+    function updateTimerUI() {
+        const m = Math.floor(timeLeft / 60);
+        const s = timeLeft % 60;
+        document.getElementById('timer').innerText = `${m < 10 ? '0'+m : m}:${s < 10 ? '0'+s : s}`;
+    }
+
+    function collectReward() {
+        if(activeTaskIdx !== null) mapData[activeTaskIdx].done = true;
+        currentStars++;
+        
+        if (currentStars >= 5) {
+            totalGifts++;
+            currentStars = 0;
+            saveToLocal();
+            showGift();
+        } else {
+            saveToLocal();
+            location.reload();
+        }
+    }
+
+    function saveToLocal() {
+        localStorage.setItem('study_map_vFinal', JSON.stringify(mapData));
+        localStorage.setItem('current_stars', currentStars);
+        localStorage.setItem('total_gifts', totalGifts);
+    }
+
+    function updateUI() {
+        const slots = document.querySelectorAll('.slot');
+        slots.forEach((s, i) => {
+            if(i < currentStars) s.classList.add('active');
+            else s.classList.remove('active');
+        });
+        document.getElementById('giftTotal').innerText = totalGifts;
+    }
+
+    function renderMap() {
+        const lists = { chi: document.getElementById('list-chi'), mat: document.getElementById('list-mat'), soc: document.getElementById('list-soc') };
+        Object.values(lists).forEach(l => l.innerHTML = "");
+        mapData.forEach((item, i) => {
+            const div = document.createElement('div');
+            div.className = `map-item ${item.done ? 'done' : ''}`;
+            div.style.borderLeftColor = `var(--${item.sub})`;
+            div.innerHTML = `<span>${item.text}</span><span>${item.done ? '✅' : '🚀'}</span>`;
+            if(!item.done) div.onclick = () => { activeTaskIdx = i; startFocus(item.text); };
+            lists[item.sub].appendChild(div);
+        });
+    }
+
+    function showGift() {
+        document.getElementById('giftModal').style.display = 'block';
+    }
+
+    function closeGift() {
+        location.reload();
+    }
+</script>
+</body>
+</html>
